@@ -8,7 +8,7 @@ from werkzeug.security import generate_password_hash
 from auth import auth_bp, login_required
 from extensions import db
 from feedback import feedback_bp
-from models import Appointment, Complaint, LawyerProfile, Message, User
+from models import Appointment, Complaint, LawyerProfile, Message, User, LawyerCredential
 
 app = Flask(__name__)
 # On the live site, only your own frontend may call the API (set FRONTEND_ORIGIN, no trailing slash).
@@ -262,11 +262,16 @@ def _my_profile():
     return LawyerProfile.query.filter_by(user_id=g.current_user.id).first()
 
 
+def _with_enrolment(profile):
+    row = db.session.get(LawyerCredential, profile.id)
+    return {**profile.to_dict(), "enrolment_no": row.enrolment_no if row else ""}
+
+
 @app.route("/api/lawyer/profile")
 @login_required(roles=["lawyer"])
 def get_my_profile():
     profile = _my_profile()
-    return jsonify(profile.to_dict() if profile else None)
+    return jsonify(_with_enrolment(profile) if profile else None)
 
 
 @app.route("/api/lawyer/profile", methods=["PUT"])
@@ -301,6 +306,17 @@ def save_my_profile():
 
     available = data.get("available", True) is True
 
+    enrolment = str(data.get("enrolment_no", "")).strip().upper()
+    parts = enrolment.split("/")
+    if not (len(enrolment) <= 30 and len(parts) == 3 and parts[0].isalpha()
+            and parts[1].isdigit() and parts[2].isdigit() and len(parts[2]) in (2, 4)):
+        errors["enrolment_no"] = "Enter your Bar Council enrolment number, like KAR/1234/2015."
+    else:
+        owner = LawyerCredential.query.filter_by(enrolment_no=enrolment).first()
+        mine = _my_profile()
+        if owner and (mine is None or owner.lawyer_id != mine.id):
+            errors["enrolment_no"] = "This number is already used by another profile."
+
     if errors:
         return jsonify({"errors": errors}), 400
 
@@ -321,9 +337,17 @@ def save_my_profile():
     profile.fee = fee
     profile.languages = ", ".join(languages)
     profile.available = available
+    db.session.flush()
+    row = db.session.get(LawyerCredential, profile.id)
+    if row is None:
+        db.session.add(LawyerCredential(lawyer_id=profile.id, enrolment_no=enrolment))
+        profile.verified = False
+    elif row.enrolment_no != enrolment:
+        row.enrolment_no = enrolment
+        profile.verified = False  # a new number must be checked again
     db.session.commit()
 
-    return jsonify(profile.to_dict()), (201 if created else 200)
+    return jsonify(_with_enrolment(profile)), (201 if created else 200)
 
 
 @app.route("/api/lawyer/appointments")
@@ -435,7 +459,7 @@ def admin_lawyers():
     emails = {u.id: u.email for u in User.query.filter(User.id.in_(user_ids)).all()} if user_ids else {}
     out = []
     for r in rows:
-        item = r.to_dict()
+        item = _with_enrolment(r)
         item["account_email"] = emails.get(r.user_id) if r.user_id else None
         out.append(item)
     return jsonify(out)
@@ -450,6 +474,8 @@ def admin_verify_lawyer(lawyer_id):
     flag = (request.get_json(silent=True) or {}).get("verified")
     if not isinstance(flag, bool):
         return jsonify({"error": "Invalid request."}), 400
+    if flag and lawyer.user_id and db.session.get(LawyerCredential, lawyer.id) is None:
+        return jsonify({"error": "This lawyer has not submitted an enrolment number yet."}), 400
     lawyer.verified = flag
     db.session.commit()
     return jsonify(lawyer.to_dict())

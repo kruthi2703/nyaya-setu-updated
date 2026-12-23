@@ -125,3 +125,11 @@ class Feedback(db.Model):
     comment = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(10), nullable=False, default="Pending")  # Pending, Approved, Private
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class LawyerCredential(db.Model):
+    """Bar Council enrolment number. Seen only by the lawyer and the admin."""
+    __tablename__ = "lawyer_credentials"
+
+    lawyer_id = db.Column(db.Integer, db.ForeignKey("lawyer_profiles.id"), primary_key=True)
+    enrolment_no = db.Column(db.String(30), unique=True, nullable=False)

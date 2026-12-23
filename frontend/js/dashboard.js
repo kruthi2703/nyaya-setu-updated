@@ -94,6 +94,10 @@ function buildProfilePanel() {
   const languages = input("text"); languages.placeholder = "e.g. Kannada, English, Hindi";
   if (profile) languages.value = profile.languages.join(", ");
 
+  const enrolment = input("text"); enrolment.placeholder = "e.g. KAR/1234/2015";
+  if (profile) enrolment.value = profile.enrolment_no || "";
+
+  form.appendChild(field("Bar Council enrolment number", "enrolment_no", enrolment, "Seen only by you and the admin."));
   form.appendChild(field("Display name", "name", name));
   form.appendChild(field("Main practice area", "specialization", spec));
   form.appendChild(field("City", "city", city));
@@ -123,6 +127,7 @@ function buildProfilePanel() {
     submit.textContent = "Saving…";
 
     const payload = {
+      enrolment_no: enrolment.value,
       name: name.value,
       specialization: spec.value,
       city: city.value,

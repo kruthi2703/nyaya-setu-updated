@@ -111,7 +111,7 @@ async function loadOverview() {
 /* ---------- Lawyers ---------- */
 async function setVerified(lawyer, flag) {
   const question = flag
-    ? `Verify ${lawyer.name}? Only do this after checking their credentials.`
+    ? `Verify ${lawyer.name}? First check enrolment number ${lawyer.enrolment_no || "(none)"} and the name with the State Bar Council.`
     : `Remove the verified badge from ${lawyer.name}?`;
   if (!window.confirm(question)) return;
   try {
@@ -136,6 +136,7 @@ async function loadLawyers() {
       btn.addEventListener("click", () => setVerified(lw, !lw.verified));
       return [
         lw.name,
+        lw.enrolment_no || "Not submitted",
         lw.specialization,
         lw.city,
         `${lw.experience} yrs`,
@@ -145,7 +146,7 @@ async function loadLawyers() {
       ];
     });
     content.replaceChildren(
-      table(["Name", "Practice area", "City", "Experience", "Account", "Status", "Action"], rows)
+      table(["Name", "Enrolment no.", "Practice area", "City", "Experience", "Account", "Status", "Action"], rows)
     );
   } catch (err) { showError(err); }
 }

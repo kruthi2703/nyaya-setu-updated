@@ -131,7 +131,39 @@
   document.body.appendChild(box);
   const $ = (id) => document.getElementById(id);
   const say = (who, node) => { const m = document.createElement("div"); m.className = "mm " + who; typeof node === "string" ? (m.textContent = node) : m.appendChild(node); $("mitra-msgs").appendChild(m); $("mitra-msgs").scrollTop = 1e6; return m; };
-  function reply(txt) {
+  // Find a lawyer the person named, e.g. "I need to speak to Priya Sharma".
+  async function namedLawyers(txt) {
+    const words = new Set(txt.toLowerCase().split(/[^\p{L}]+/u));
+    const res = await fetch(API_ORIGIN + "/api/lawyers");
+    if (!res.ok) throw new Error("Server error");
+    const scored = (await res.json()).map((l) => ({ l, n: l.name.toLowerCase().replace(/^adv\.?\s*/, "").split(/\s+/).filter((w) => w.length > 2 && words.has(w)).length }));
+    const best = Math.max(0, ...scored.map((x) => x.n));
+    return best ? scored.filter((x) => x.n === best).map((x) => x.l).slice(0, 3) : [];
+  }
+  async function lawyerCard(lw) {
+    const wrap = document.createElement("div");
+    const add = (tag, text) => { const n = document.createElement(tag); n.textContent = text; wrap.appendChild(n); return n; };
+    add("strong", lw.name);
+    add("p", `${lw.specialization}, ${lw.city}. ${lw.experience} years. Fee ₹${lw.fee}. Languages: ${lw.languages.join(", ")}. ${lw.verified ? "Verified" : "Not yet verified"}.`);
+    let chat = null;
+    const token = typeof Auth !== "undefined" && Auth.getToken();
+    if (token && Auth.getUser().role === "client") {
+      const res = await fetch(API_ORIGIN + "/api/appointments/mine", { headers: { Authorization: `Bearer ${token}` } });
+      if (res.ok) chat = (await res.json()).find((a) => a.lawyer_id === lw.id && a.status === "Confirmed");
+    }
+    if (!chat) add("p", token ? "Chat opens after this lawyer accepts your appointment." : "Log in as a client and book an appointment to chat.");
+    const link = add("a", chat ? "Open chat" : "View and book");
+    link.className = "btn btn-primary";
+    link.href = chat ? `messages.html?appointment=${chat.id}` : `lawyer-profile.html?id=${lw.id}`;
+    say("bot", wrap);
+  }
+  async function reply(txt) {
+    try {
+      const found = await namedLawyers(txt);
+      if (found.length) { for (const lw of found) await lawyerCard(lw); return; }
+    } catch (err) {
+      say("bot", "I could not reach the server to look up lawyers. Please try again in a minute.");
+    }
     const r = detect(txt);
     if (!r.length) return say("bot", L("none"));
     const wrap = document.createElement("div");
