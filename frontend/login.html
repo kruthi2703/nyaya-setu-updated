@@ -39,6 +39,13 @@
       <p class="sub">Login to book and manage consultations.</p>
       <div id="form-error" class="form-error" hidden></div>
 
+      <fieldset class="role-toggle">
+        <legend>I am a</legend>
+        <label><input type="radio" name="login_as" value="client" checked> Client</label>
+        <label><input type="radio" name="login_as" value="lawyer"> Lawyer</label>
+        <label><input type="radio" name="login_as" value="admin"> Admin</label>
+      </fieldset>
+
       <div class="field">
         <label for="email">Email</label>
         <input id="email" name="email" type="email" autocomplete="email">

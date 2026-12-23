@@ -136,9 +136,49 @@ function buildCard(a) {
     });
 
     card.appendChild(box);
+    card.appendChild(feedbackForm(a));
   }
 
   return card;
+}
+
+function feedbackForm(a) {
+  const form = el("form", "report-box");
+  form.appendChild(el("h4", "", "Feedback about this lawyer"));
+  form.appendChild(el("p", "note", "Only the admin sees it first. The lawyer sees it, without your name, only if the admin approves."));
+  const rating = el("select");
+  rating.setAttribute("aria-label", "Rating");
+  [5, 4, 3, 2, 1].forEach((n) => rating.appendChild(new Option(`${n} out of 5`, n)));
+  const text = el("textarea");
+  text.placeholder = "Your feedback (at least 10 characters)";
+  text.maxLength = 1000;
+  text.setAttribute("aria-label", "Your feedback");
+  const first = el("div", "field");
+  first.appendChild(rating);
+  const second = el("div", "field");
+  second.appendChild(text);
+  const message = el("p", "note");
+  const send = el("button", "btn btn-primary btn-sm", "Send feedback");
+  send.type = "submit";
+  form.append(first, second, send, message);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    send.disabled = true;
+    try {
+      const res = await fetch(`${API}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ appointment_id: a.id, rating: Number(rating.value), comment: text.value }),
+      });
+      const data = await res.json();
+      if (res.ok) return form.replaceChildren(el("p", "note", "Thank you. Your feedback was sent to the admin."));
+      message.textContent = data.error || "Could not send feedback.";
+    } catch (err) {
+      message.textContent = "Could not reach the server.";
+    }
+    send.disabled = false;
+  });
+  return form;
 }
 
 async function load() {

@@ -10,6 +10,19 @@
   const submit = form.querySelector('button[type="submit"]');
   const idleLabel = submit.textContent;
 
+  // Picking "Admin" on the register page opens the login page with Admin selected.
+  if (isRegister) {
+    const admin = form.querySelector('input[value="admin"]');
+    admin.addEventListener("change", () => { window.location.href = "login.html?role=admin"; });
+    window.addEventListener("pageshow", () => {
+      if (admin.checked) form.querySelector('input[value="client"]').checked = true;
+    });
+  } else {
+    const wanted = new URLSearchParams(window.location.search).get("role");
+    const radio = form.querySelector(`input[name="login_as"][value="${wanted}"]`);
+    if (radio) radio.checked = true;
+  }
+
   function setError(control, message) {
     control.classList.add("invalid");
     const slot = control.parentElement.querySelector(".err");
@@ -47,13 +60,18 @@
       });
       const data = await res.json();
 
-      if (res.ok) {
+      const chosen = payload.login_as || (form.hasAttribute("data-admin") ? "admin" : null);
+      if (res.ok && chosen && data.user.role !== chosen) {
+        showFormError(`This account is not registered as ${chosen}. Choose the correct option.`);
+      } else if (res.ok) {
         Auth.save(data.token, data.user);
         window.location.href = data.user.role === "client" ? "lawyers.html" : (data.user.role === "admin" ? "admin.html" : "dashboard.html");
         return;
       }
 
-      if (data.errors) {
+      if (res.ok) {
+        // handled above
+      } else if (data.errors) {
         Object.entries(data.errors).forEach(([key, message]) => {
           const control = form.elements[key];
           if (control && control.classList) setError(control, message);

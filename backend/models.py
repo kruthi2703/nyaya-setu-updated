@@ -112,3 +112,16 @@ class Message(db.Model):
             "body": self.body,
             "created_at": stamp,
         }
+
+
+class Feedback(db.Model):
+    __tablename__ = "feedback"
+
+    id = db.Column(db.Integer, primary_key=True)
+    appointment_id = db.Column(db.Integer, db.ForeignKey("appointments.id"), unique=True, nullable=False)
+    client_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    lawyer_id = db.Column(db.Integer, db.ForeignKey("lawyer_profiles.id"), nullable=False, index=True)
+    rating = db.Column(db.Integer, nullable=False)
+    comment = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(10), nullable=False, default="Pending")  # Pending, Approved, Private
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))

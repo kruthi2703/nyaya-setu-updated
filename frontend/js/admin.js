@@ -10,6 +10,7 @@ const TABS = [
   { id: "overview", label: "Overview", load: loadOverview },
   { id: "lawyers", label: "Lawyers", load: loadLawyers },
   { id: "complaints", label: "Complaints", load: loadComplaints },
+  { id: "feedback", label: "Feedback", load: loadFeedback },
   { id: "users", label: "Users", load: loadUsers },
 ];
 
@@ -47,7 +48,7 @@ function notice(text, withLogin) {
   box.appendChild(el("p", "", text));
   if (withLogin) {
     const login = el("a", "btn btn-primary", "Login");
-    login.href = "login.html";
+    login.href = "admin-login.html";
     box.appendChild(login);
   }
   root.replaceChildren(box);
@@ -215,6 +216,42 @@ async function loadComplaints() {
       return;
     }
     content.replaceChildren(...list.map(complaintCard));
+  } catch (err) { showError(err); }
+}
+
+/* ---------- Feedback ---------- */
+async function reviewFeedback(id, status) {
+  try {
+    await api(`/feedback/${id}`, { method: "POST", body: JSON.stringify({ status }) });
+    loadFeedback();
+  } catch (err) { showError(err); }
+}
+
+function feedbackCard(f) {
+  const card = el("article", "appt-card");
+  card.appendChild(el("h3", "", `${f.client_name} about ${f.lawyer_name}`));
+  card.appendChild(el("p", "", `Rating: ${f.rating}/5`));
+  card.appendChild(el("p", "", f.comment));
+  const shown = { Pending: "Waiting for review", Approved: "Visible to lawyer", Private: "Hidden from lawyer" };
+  card.appendChild(el("span", f.status === "Approved" ? "tag ok" : "tag warn", shown[f.status]));
+  const actions = el("div", "appt-actions");
+  [["Approved", "Show to lawyer", "btn btn-primary btn-sm"], ["Private", "Keep private", "btn btn-outline btn-sm"]]
+    .filter(([status]) => status !== f.status)
+    .forEach(([status, label, style]) => {
+      const b = el("button", style, label);
+      b.type = "button";
+      b.addEventListener("click", () => reviewFeedback(f.id, status));
+      actions.appendChild(b);
+    });
+  card.appendChild(actions);
+  return card;
+}
+
+async function loadFeedback() {
+  try {
+    const list = await api("/feedback");
+    if (list.length === 0) content.replaceChildren(el("div", "empty", "No feedback yet."));
+    else content.replaceChildren(...list.map(feedbackCard));
   } catch (err) { showError(err); }
 }
 

@@ -7,6 +7,7 @@ from werkzeug.security import generate_password_hash
 
 from auth import auth_bp, login_required
 from extensions import db
+from feedback import feedback_bp
 from models import Appointment, Complaint, LawyerProfile, Message, User
 
 app = Flask(__name__)
@@ -32,6 +33,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db.init_app(app)
 app.register_blueprint(auth_bp)
+app.register_blueprint(feedback_bp)
 
 TIME_SLOTS = ["10:00 AM", "11:00 AM", "12:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"]
 ACTIVE = ("Pending", "Confirmed")  # statuses that occupy a time slot

@@ -287,6 +287,21 @@ function buildRequestsPanel() {
   return panel;
 }
 
+async function loadFeedback() {
+  const panel = el("section", "panel");
+  panel.appendChild(el("h2", "", "Client feedback"));
+  root.appendChild(panel);
+  try {
+    const res = await fetch(`${API}/lawyer/feedback`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error("Server error");
+    const list = await res.json();
+    if (list.length === 0) panel.appendChild(el("div", "empty", "No feedback to show yet."));
+    list.forEach((f) => panel.appendChild(el("p", "admin-note", `${f.rating}/5: ${f.comment}`)));
+  } catch (err) {
+    panel.appendChild(el("div", "error-box", "Could not load feedback."));
+  }
+}
+
 async function init() {
   if (!token || !user) return notice("Please log in to open your dashboard.", true);
   if (user.role !== "lawyer") return notice("This dashboard is for lawyer accounts.", false);
@@ -306,6 +321,7 @@ async function init() {
   grid.appendChild(buildRequestsPanel());
   root.replaceChildren(grid);
   loadRequests();
+  loadFeedback();
 }
 
 init();
